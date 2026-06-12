@@ -1,0 +1,78 @@
+# frozen_string_literal: true
+
+require "faraday"
+require "faraday/retry"
+require_relative "api/booking"
+require_relative "api/sync"
+require_relative "api/webhook"
+
+module Tablecheck
+  class Client
+    include Tablecheck::API::Booking
+    include Tablecheck::API::Sync
+    include Tablecheck::API::Webhook
+
+    attr_reader :api_key, :adapter
+
+    def initialize(api_key: Tablecheck.configuration.api_key, adapter: Faraday.default_adapter)
+      @api_key = api_key
+      @adapter = adapter
+    end
+
+    def booking_connection
+      @booking_connection ||= Faraday.new(url: Tablecheck.configuration.booking_endpoint) do |conn|
+        conn.headers["Content-Type"] = "application/json"
+        conn.headers["Accept"] = "application/json"
+        conn.headers["Accept-Language"] = Tablecheck.configuration.locale
+        conn.headers["Authorization"] = api_key
+        conn.request :retry
+        conn.adapter adapter
+      end
+    end
+
+    def sync_connection
+      @sync_connection ||= Faraday.new(url: Tablecheck.configuration.sync_endpoint) do |conn|
+        conn.headers["Content-Type"] = "application/json"
+        conn.headers["Accept"] = "application/json"
+        conn.headers["Accept-Language"] = Tablecheck.configuration.locale
+        conn.headers["Authorization"] = api_key
+        conn.request :retry
+        conn.adapter adapter
+      end
+    end
+
+    private
+
+    def handle_response(response)
+      case response.status
+      when 200..299
+        parse_json(response.body)
+      else
+        code, message = extract_error_data(response)
+        raise APIError.new(code, message)
+      end
+    end
+
+    def parse_json(body)
+      return {} if body.nil? || body.empty?
+
+      JSON.parse(body)
+    rescue JSON::ParserError
+      {}
+    end
+
+    def extract_error_data(response)
+      payload = parse_json(response.body)
+      error = payload["error"]
+      error = payload["errors"].first if error.nil? && payload["errors"].is_a?(Array) && !payload["errors"].empty?
+
+      if error.is_a?(Hash)
+        return [error["code"] || "api_error", error["message"] || "Unknown API error"]
+      end
+
+      raw_body = response.body.to_s.strip
+      message = raw_body.empty? ? "HTTP #{response.status}" : "HTTP #{response.status}: #{raw_body}"
+      ["http_#{response.status}", message]
+    end
+  end
+end
