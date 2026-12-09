@@ -12,18 +12,27 @@ module Tablecheck
     include Tablecheck::API::Sync
     include Tablecheck::API::Webhook
 
-    attr_reader :api_key, :adapter
+    attr_reader :api_key, :adapter, :booking_endpoint, :sync_endpoint, :locale
 
-    def initialize(api_key: Tablecheck.configuration.api_key, adapter: Faraday.default_adapter)
+    def initialize(
+      api_key: Tablecheck.configuration.api_key,
+      booking_endpoint: Tablecheck.configuration.booking_endpoint,
+      sync_endpoint: Tablecheck.configuration.sync_endpoint,
+      locale: Tablecheck.configuration.locale,
+      adapter: Faraday.default_adapter
+    )
       @api_key = api_key
+      @booking_endpoint = booking_endpoint
+      @sync_endpoint = sync_endpoint
+      @locale = locale
       @adapter = adapter
     end
 
     def booking_connection
-      @booking_connection ||= Faraday.new(url: Tablecheck.configuration.booking_endpoint) do |conn|
+      @booking_connection ||= Faraday.new(url: booking_endpoint) do |conn|
         conn.headers["Content-Type"] = "application/json"
         conn.headers["Accept"] = "application/json"
-        conn.headers["Accept-Language"] = Tablecheck.configuration.locale
+        conn.headers["Accept-Language"] = locale
         conn.headers["Authorization"] = api_key
         conn.request :retry
         conn.adapter adapter
@@ -31,10 +40,10 @@ module Tablecheck
     end
 
     def sync_connection
-      @sync_connection ||= Faraday.new(url: Tablecheck.configuration.sync_endpoint) do |conn|
+      @sync_connection ||= Faraday.new(url: sync_endpoint) do |conn|
         conn.headers["Content-Type"] = "application/json"
         conn.headers["Accept"] = "application/json"
-        conn.headers["Accept-Language"] = Tablecheck.configuration.locale
+        conn.headers["Accept-Language"] = locale
         conn.headers["Authorization"] = api_key
         conn.request :retry
         conn.adapter adapter
