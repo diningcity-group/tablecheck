@@ -12,6 +12,11 @@ RSpec.describe Tablecheck do
       config = Tablecheck::Configuration.new
       expect(config.booking_endpoint).to eq("https://api.tablecheck.com/api/distribution/v1")
     end
+
+    it "uses a stdout Logger by default" do
+      config = Tablecheck::Configuration.new
+      expect(config.logger).to be_a(Logger)
+    end
   end
 
   describe ".configure" do

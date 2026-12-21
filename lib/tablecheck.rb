@@ -4,6 +4,7 @@ require_relative "tablecheck/version"
 require_relative "tablecheck/error"
 require_relative "tablecheck/parameter_encoder"
 require_relative "tablecheck/configuration"
+require_relative "tablecheck/log_middleware"
 require_relative "tablecheck/client"
 
 module Tablecheck

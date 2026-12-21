@@ -24,6 +24,19 @@ RSpec.describe Tablecheck::Client do
       client = described_class.new(api_key: "override_key")
       expect(client.api_key).to eq("override_key")
     end
+
+    it "uses the global logger by default" do
+      global_logger = Logger.new(IO::NULL)
+      Tablecheck.configuration.logger = global_logger
+      client = described_class.new
+      expect(client.logger).to equal(global_logger)
+    end
+
+    it "allows overriding the logger" do
+      custom_logger = Logger.new(IO::NULL)
+      client = described_class.new(logger: custom_logger)
+      expect(client.logger).to equal(custom_logger)
+    end
   end
 
   describe "#booking_connection" do
@@ -34,6 +47,11 @@ RSpec.describe Tablecheck::Client do
       expect(connection.url_prefix.to_s).to eq(Tablecheck.configuration.booking_endpoint)
       expect(connection.headers["Authorization"]).to eq(api_key)
       expect(connection.headers["Accept-Language"]).to eq("ja")
+    end
+
+    it "installs the logging middleware" do
+      client = described_class.new
+      expect(client.booking_connection.builder.handlers).to include(Tablecheck::LogMiddleware)
     end
   end
 

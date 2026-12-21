@@ -6,6 +6,7 @@ module Tablecheck
   module API
     module Webhook
       def set_webhook(callback_method: "post", **params)
+        log_action("Setting webhook", callback_url: params[:callback_url], callback_method: callback_method)
         all_params = params.merge(callback_method: callback_method)
         encoded_params = ParameterEncoder.encode(all_params)
         response = sync_connection.put("webhooks", JSON.generate(encoded_params))

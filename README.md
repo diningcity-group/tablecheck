@@ -39,6 +39,11 @@ Tablecheck.configure do |config|
   # Whether a given field actually comes back localized depends on the API field:
   # some fields return translation maps, and some plain fields may not change.
   config.locale = "en"
+
+  # Logger used for request/response logging (defaults to `Logger.new($stdout)`).
+  # Set to `nil` to disable logging, or pass any object responding to
+  # `info`, `debug` and `error` (e.g. `Rails.logger`).
+  config.logger = Rails.logger
 end
 ```
 
@@ -195,7 +200,7 @@ You can also update a blockage to extend its 5-minute lifetime or change its det
 ```ruby
 client.update_blockage(
   blockage_id: blockage_id,
-  pax: 3, 
+  pax: 3,
   start_at: Time.new(2026, 6, 25, 20, 00, 0, "+08:00")
 )
 ```
@@ -366,6 +371,44 @@ rescue Tablecheck::APIError => e
   puts "Code: #{e.code}"       # => e.g., "invalid_parameter"
   puts "Message: #{e.message}" # => e.g., "pax is missing"
 end
+```
+
+### Logging
+
+The gem logs every API call so you can trace what was sent to TableCheck and what came back. By default it writes to `$stdout` via the standard library `Logger`.
+
+Each request produces:
+
+- an **operation** line, e.g. `Tablecheck Creating blockage (shop_id: shop01 pax: 2 ...)`
+- a **request** line at `info` level, e.g. `Tablecheck --> POST https://api.tablecheck.com/api/distribution/v1/blockages`
+- **request headers/body** at `debug` level
+- a **response** line at `info` (or `error` for non-2xx) with status and elapsed time, e.g. `Tablecheck <-- 200 POST ... (342ms)`
+- **response headers/body** at `debug` level (bodies over 2,000 characters are truncated)
+
+Sensitive data is never written to the log: the `Authorization` header (your API key) and `callback_password` in webhook payloads are replaced with `[REDACTED]`.
+
+At the default `Logger::INFO` level you only see the operation, request and response summary lines. Set `config.logger.level = Logger::DEBUG` to also see full request/response headers and bodies (note that response bodies may contain customer PII such as names, emails and phone numbers).
+
+To use your application's logger (for example in Rails):
+
+```ruby
+Tablecheck.configure do |config|
+  config.logger = Rails.logger
+end
+```
+
+To turn logging off entirely:
+
+```ruby
+Tablecheck.configure do |config|
+  config.logger = nil
+end
+```
+
+You can also pass a logger to a single client instance:
+
+```ruby
+client = Tablecheck::Client.new(api_key: "API_KEY", logger: MyLogger.new)
 ```
 
 ## Development

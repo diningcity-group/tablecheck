@@ -13,4 +13,10 @@ RSpec.configure do |config|
   config.expect_with :rspec do |c|
     c.syntax = :expect
   end
+
+  # Keep test output clean: the global logger is silenced by default, and
+  # logging specs attach their own logger (or spy) explicitly.
+  config.before(:each) do
+    Tablecheck.configuration.logger = nil
+  end
 end
